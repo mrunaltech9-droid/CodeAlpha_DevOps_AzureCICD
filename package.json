@@ -1,0 +1,25 @@
+{
+  "name": "cloudpulse-azure-cicd",
+  "version": "1.0.0",
+  "description": "CloudPulse Ops Portal - Containerized web application with automated Azure DevOps CI/CD pipeline",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/*.test.js",
+    "test:junit": "node --test --test-reporter=junit --test-reporter-destination=test-results/junit.xml tests/*.test.js",
+    "validate": "node scripts/validate-app.js"
+  },
+  "keywords": [
+    "devops",
+    "azure-pipelines",
+    "docker",
+    "acr",
+    "azure-app-service",
+    "cicd"
+  ],
+  "license": "MIT"
+}

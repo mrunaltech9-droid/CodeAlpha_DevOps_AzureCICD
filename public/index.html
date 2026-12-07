@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CloudPulse Ops Portal | Azure CI/CD</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="logo-dot" aria-hidden="true"></span>
+        <div>
+          <h1>CloudPulse Ops Portal</h1>
+          <p class="subtitle">Automated Azure DevOps CI/CD Reference Service</p>
+        </div>
+      </div>
+      <div class="status-pill" id="health-pill">Checking health...</div>
+    </div>
+  </header>
+
+  <main class="container grid-layout">
+    <section class="card" aria-labelledby="runtime-heading">
+      <h2 id="runtime-heading">Deployment &amp; Runtime Metadata</h2>
+      <div class="meta-grid" id="meta-grid">
+        <div class="meta-item"><span class="label">Environment</span><strong id="meta-env">--</strong></div>
+        <div class="meta-item"><span class="label">Version</span><strong id="meta-version">--</strong></div>
+        <div class="meta-item"><span class="label">Build ID</span><strong id="meta-build">--</strong></div>
+        <div class="meta-item"><span class="label">Uptime</span><strong id="meta-uptime">--</strong></div>
+      </div>
+      <div class="actions-row">
+        <button id="refresh-btn" type="button" class="btn btn-secondary">Refresh Health &amp; Info</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="pipeline-heading">
+      <h2 id="pipeline-heading">CI/CD Pipeline Flow</h2>
+      <ol class="pipeline-steps">
+        <li><strong>Stage 1: Build &amp; Test</strong> — Node 20 test suite &amp; JUnit report export</li>
+        <li><strong>Stage 2: ACR Build &amp; Push</strong> — Multi-stage Alpine container image push</li>
+        <li><strong>Stage 3: App Service Deploy</strong> — Rolling container rollout + `/health` gate</li>
+      </ol>
+    </section>
+
+    <section class="card full-width" aria-labelledby="checklist-heading">
+      <div class="section-header">
+        <h2 id="checklist-heading">Release Readiness Checklist</h2>
+        <span class="badge" id="task-count">0 items</span>
+      </div>
+      <form id="task-form" class="task-form">
+        <input id="task-title" type="text" maxlength="120" required placeholder="Add release gate item (e.g., Verify ACR image digest)...">
+        <input id="task-owner" type="text" maxlength="60" placeholder="Owner (e.g., Release Engineer)">
+        <button type="submit" class="btn btn-primary">Add Gate</button>
+      </form>
+      <p id="form-feedback" class="feedback" role="status"></p>
+      <ul id="task-list" class="task-list"></ul>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>CloudPulse Ops Portal &bull; Azure Pipelines &bull; Azure Container Registry &bull; Azure App Service</p>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

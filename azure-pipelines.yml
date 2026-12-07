@@ -1,0 +1,133 @@
+# Azure DevOps Multi-Stage CI/CD Pipeline
+# Builds, tests, containerizes, pushes to Azure Container Registry (ACR),
+# deploys to Azure App Service for Containers, and verifies deployment health.
+
+trigger:
+  branches:
+    include:
+      - main
+      - develop
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  # Service connections & environment placeholders (configure in Azure DevOps Project Settings)
+  acrServiceConnection: '$(ACR_SERVICE_CONNECTION)'
+  azureServiceConnection: '$(AZURE_RM_SERVICE_CONNECTION)'
+  acrLoginServer: '$(ACR_LOGIN_SERVER)'
+  imageRepository: 'cloudpulse-ops-portal'
+  dockerfilePath: '$(Build.SourcesDirectory)/Dockerfile'
+  imageTag: '$(Build.BuildId)'
+  stagingAppName: '$(STAGING_APP_SERVICE_NAME)'
+  productionAppName: '$(PROD_APP_SERVICE_NAME)'
+  nodeVersion: '20.x'
+
+stages:
+  - stage: BuildAndTest
+    displayName: 'Stage 1: Build, Validate & Automated Test'
+    jobs:
+      - job: TestJob
+        displayName: 'Run Unit & Integration Tests'
+        steps:
+          - task: NodeTool@0
+            displayName: 'Install Node.js $(nodeVersion)'
+            inputs:
+              versionSpec: '$(nodeVersion)'
+
+          - script: |
+              node --version
+              npm run validate
+            displayName: 'Validate Application & Pipeline Configuration'
+
+          - script: |
+              mkdir -p test-results
+              npm run test:junit
+            displayName: 'Execute Automated Test Suite (JUnit Output)'
+
+          - task: PublishTestResults@2
+            displayName: 'Publish JUnit Test Results'
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: 'JUnit'
+              testResultsFiles: 'test-results/junit.xml'
+              testRunTitle: 'CloudPulse Node.js Test Suite'
+              failTaskOnFailedTests: true
+
+  - stage: ContainerBuildAndPush
+    displayName: 'Stage 2: Build & Push Image to ACR'
+    dependsOn: BuildAndTest
+    condition: succeeded()
+    jobs:
+      - job: DockerBuildPush
+        displayName: 'Docker Build and Push to Azure Container Registry'
+        steps:
+          - task: Docker@2
+            displayName: 'Build & Push Container Image ($(imageTag))'
+            inputs:
+              command: 'buildAndPush'
+              repository: '$(imageRepository)'
+              dockerfile: '$(dockerfilePath)'
+              containerRegistry: '$(acrServiceConnection)'
+              tags: |
+                $(imageTag)
+                latest
+
+  - stage: DeployStaging
+    displayName: 'Stage 3: Deploy & Verify on Azure App Service (Staging)'
+    dependsOn: ContainerBuildAndPush
+    condition: and(succeeded(), or(eq(variables['Build.SourceBranch'], 'refs/heads/develop'), eq(variables['Build.SourceBranch'], 'refs/heads/main')))
+    jobs:
+      - deployment: DeployToStaging
+        displayName: 'Deploy Container to Staging App Service'
+        environment: 'staging'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - task: AzureWebAppContainer@1
+                  displayName: 'Deploy Image to Azure App Service (Staging)'
+                  inputs:
+                    azureSubscription: '$(azureServiceConnection)'
+                    appName: '$(stagingAppName)'
+                    containers: '$(acrLoginServer)/$(imageRepository):$(imageTag)'
+                    appSettings: '-PORT 3000 -APP_ENV staging -APP_VERSION 1.0.0 -BUILD_ID $(Build.BuildId)'
+
+                - script: |
+                    chmod +x scripts/verify-deployment.sh
+                    ./scripts/verify-deployment.sh "https://$(stagingAppName).azurewebsites.net"
+                  displayName: 'Verify Staging /health and /api/info Endpoints'
+
+  - stage: DeployProduction
+    displayName: 'Stage 4: Deploy & Verify on Azure App Service (Production)'
+    dependsOn: DeployStaging
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: DeployToProduction
+        displayName: 'Deploy Container to Production App Service'
+        environment: 'production'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - task: AzureWebAppContainer@1
+                  displayName: 'Deploy Image to Azure App Service (Production)'
+                  inputs:
+                    azureSubscription: '$(azureServiceConnection)'
+                    appName: '$(productionAppName)'
+                    containers: '$(acrLoginServer)/$(imageRepository):$(imageTag)'
+                    appSettings: '-PORT 3000 -APP_ENV production -APP_VERSION 1.0.0 -BUILD_ID $(Build.BuildId)'
+
+                - script: |
+                    chmod +x scripts/verify-deployment.sh
+                    ./scripts/verify-deployment.sh "https://$(productionAppName).azurewebsites.net"
+                  displayName: 'Verify Production /health and /api/info Endpoints'
